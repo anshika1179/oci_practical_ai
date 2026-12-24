@@ -1,6 +1,6 @@
 # BankSphere AI — AI-Powered Bank Management System
 
-BankSphere AI is an educational, full-stack **MERN** (MongoDB, Express.js, React, Node.js) Bank Management System with a custom **Model Context Protocol (MCP)** server and an **AI Banking Assistant**. Users can perform core banking operations through a modern web dashboard or through natural-language prompts that invoke real MCP tools with mandatory user confirmation for balance-changing actions.
+BankSphere AI is an educational, full-stack Bank Management System built with **PostgreSQL (Prisma ORM), Express.js, React, and Node.js**, featuring a **Remote Model Context Protocol (MCP)** server and an **AI Banking Assistant**. Users can perform core banking operations through a clean **black and offwhite** web dashboard or through natural-language prompts that invoke real MCP tools with mandatory user confirmation for balance-changing actions.
 
 > **Disclaimer:** This is an educational banking simulation. It does not connect to real banking networks or process real payments. All accounts, balances, and transactions are fictional demo data.
 
@@ -9,14 +9,14 @@ BankSphere AI is an educational, full-stack **MERN** (MongoDB, Express.js, React
 ## 1. Problem Statement & Objectives
 
 ### Problem Statement
-Traditional banking simulations demonstrate basic CRUD operations but lack AI-native tool integration, protocol-level interoperability (MCP), and strict server-side authorization for AI-driven financial actions.
+Traditional banking simulations demonstrate basic CRUD operations but lack AI-native tool integration, protocol-level interoperability (Remote MCP), and strict server-side authorization for AI-driven financial actions.
 
 ### Project Objectives
-1. Build a responsive full-stack banking web application using the **MERN** stack (JavaScript).
+1. Build a responsive full-stack banking web application using **React, Express.js, Node.js, and PostgreSQL (Prisma)**.
 2. Implement secure session-based authentication (JWT in `HttpOnly` cookies + `bcryptjs` password hashing) with Role-Based Access Control (`CUSTOMER` and `ADMIN`).
-3. Ensure atomic balance updates and race-condition protection in MongoDB.
-4. Build a dedicated **MCP Server** using the official `@modelcontextprotocol/sdk` exposed over **Streamable HTTP** (`/api/mcp`) for Vercel compatibility.
-5. Integrate an **AI Banking Assistant** that invokes real MCP tools and requires explicit user confirmation before executing deposits, withdrawals, or transfers.
+3. Ensure ACID-compliant atomic balance updates and race-condition protection using `prisma.$transaction`.
+4. Build a **Remote MCP Server** using `@modelcontextprotocol/sdk` exposed over **Streamable HTTP** (`/api/mcp`) for Vercel serverless compatibility.
+5. Integrate an **AI Banking Assistant** that connects to the Remote MCP endpoint and requires explicit user confirmation before executing deposits, withdrawals, or transfers.
 
 ---
 
@@ -26,8 +26,8 @@ Traditional banking simulations demonstrate basic CRUD operations but lack AI-na
 - **Customer Dashboard:** Account holder profile, demo account number (`BSAI...`), current balance, total deposits, total withdrawals, and recent transactions.
 - **Banking Operations:** Deposit, Withdraw, Transfer between demo accounts, Beneficiary management, and searchable/filterable Transaction History.
 - **Admin Console:** View all customers, total bank liquidity, system transactions, and manage account status (`ACTIVE`, `FROZEN`, `CLOSED`).
-- **AI Banking Assistant:** Natural-language chat interface connected to MCP tools with a **Confirm & Execute** gate for mutating operations.
-- **Custom MCP Server:** 9 validated, authenticated MCP tools exposed via Streamable HTTP (`/api/mcp`).
+- **AI Banking Assistant:** Natural-language chat interface connected to Remote MCP tools with a **Confirm & Execute** gate for mutating operations.
+- **Remote MCP Server:** 9 validated, authenticated MCP tools exposed via Streamable HTTP (`/api/mcp`).
 
 ---
 
@@ -35,13 +35,13 @@ Traditional banking simulations demonstrate basic CRUD operations but lack AI-na
 
 | Layer | Technology |
 | :--- | :--- |
-| **Frontend** | React 19, Vite, Tailwind CSS v4, React Router v7, Lucide Icons |
+| **Frontend** | React 19, Vite, Tailwind CSS v4 (Black & Offwhite theme), React Router v7, Lucide Icons |
 | **Backend** | Node.js, Express.js, Zod, Helmet, Cookie-Parser |
-| **Database** | MongoDB with Mongoose ODM |
-| **Authentication** | `bcryptjs` password hashing, `jsonwebtoken` (JWT in `HttpOnly` cookies) |
-| **MCP Server** | `@modelcontextprotocol/sdk` (`McpServer` + `StreamableHTTPServerTransport`) |
+| **Database** | PostgreSQL (Neon / Vercel Postgres) with Prisma ORM |
+| **Authentication** | `bcryptjs` password hashing, `jsonwebtoken` (JWT in `HttpOnly` cookies & Bearer tokens) |
+| **MCP Server** | `@modelcontextprotocol/sdk` (`McpServer` + `StreamableHTTPServerTransport` + `StreamableHTTPClientTransport`) |
 | **AI Integration** | OpenAI-compatible Chat Completions API with tool-calling + intent fallback |
-| **Deployment** | Vercel (`vercel.json` + `/api/index.js` serverless entry) |
+| **Deployment** | Vercel (`vercel.json` + `/api/[...path].js` serverless catch-all) |
 
 ---
 
@@ -52,12 +52,12 @@ flowchart LR
     User["User (Browser)"] -->|HTTPS / Cookies| React["React + Tailwind UI (Vite)"]
     React -->|/api/auth, /api/banking, /api/admin| Express["Express.js Backend"]
     React -->|/api/assistant| AI["AI Banking Assistant"]
-    AI -->|InMemory MCP Client| MCP["BankSphere MCP Server (9 Tools)"]
-    ExtClient["External MCP Client"] -->|Streamable HTTP + Bearer JWT| MCPHTTP["/api/mcp Endpoint"]
-    MCPHTTP --> MCP
+    AI -->|StreamableHTTPClientTransport + Bearer JWT| MCPHTTP["Remote MCP Endpoint (/api/mcp)"]
+    ExtClient["External MCP Client"] -->|Streamable HTTP + Bearer JWT| MCPHTTP
+    MCPHTTP --> MCP["BankSphere MCP Server (9 Tools)"]
     Express --> Service["Shared Banking Service"]
     MCP --> Service
-    Service -->|Atomic Updates & AuditLog| MongoDB[("MongoDB")]
+    Service -->|prisma.$transaction| Postgres[("PostgreSQL (Neon / Vercel)")]
 ```
 
 ---
@@ -67,7 +67,9 @@ flowchart LR
 ```text
 oci_practical_ai/
 ├── api/
-│   └── index.js                  # Vercel serverless entry point
+│   └── [...path].js              # Vercel serverless catch-all entry point
+├── prisma/
+│   └── schema.prisma             # PostgreSQL Prisma schema
 ├── client/                       # React + Vite + Tailwind frontend
 │   ├── src/
 │   │   ├── components/
@@ -94,25 +96,19 @@ oci_practical_ai/
 ├── server/                       # Node.js + Express + MCP backend
 │   ├── src/
 │   │   ├── config/
-│   │   │   └── db.js             # Cached MongoDB connection
+│   │   │   └── prisma.js         # PrismaClient singleton
 │   │   ├── mcp/
 │   │   │   └── mcpServer.js      # 9 MCP tools with Zod schemas
 │   │   ├── middleware/
 │   │   │   └── auth.js           # JWT cookie & Bearer verification
-│   │   ├── models/
-│   │   │   ├── Account.js
-│   │   │   ├── AuditLog.js
-│   │   │   ├── Beneficiary.js
-│   │   │   ├── Transaction.js
-│   │   │   └── User.js
 │   │   ├── routes/
 │   │   │   ├── adminRoutes.js
 │   │   │   ├── assistantRoutes.js
 │   │   │   ├── authRoutes.js
 │   │   │   ├── bankingRoutes.js
-│   │   │   └── mcpRoutes.js      # Streamable HTTP MCP endpoint
+│   │   │   └── mcpRoutes.js      # Remote Streamable HTTP MCP endpoint
 │   │   ├── services/
-│   │   │   ├── aiAssistant.js    # LLM + MCP tool orchestration
+│   │   │   ├── aiAssistant.js    # LLM + Remote MCP client orchestration
 │   │   │   └── bankingService.js # Core atomic banking logic
 │   │   ├── index.js              # Express app
 │   │   └── seed.js               # Demo data seeder
@@ -130,15 +126,16 @@ oci_practical_ai/
 
 ## 6. Database Schema & Relationships
 
-- **User**: `fullName`, `email` (unique), `passwordHash`, `phone`, `role` (`CUSTOMER` | `ADMIN`)
-- **Account**: `userId` (ref `User`), `accountNumber` (unique, e.g., `BSAI10000001`), `accountType` (`SAVINGS` | `CHECKING`), `balance`, `currency` (`INR`), `status` (`ACTIVE` | `FROZEN` | `CLOSED`)
-- **Transaction**: `referenceId` (unique), `idempotencyKey` (unique, sparse), `type` (`DEPOSIT` | `WITHDRAWAL` | `TRANSFER`), `amount`, `status`, `senderAccountId` (ref `Account`), `receiverAccountId` (ref `Account`), `description`, `balanceAfter`
-- **Beneficiary**: `userId` (ref `User`), `name`, `accountNumber`, `bankName`, `nickname`
-- **AuditLog**: `userId` (ref `User`), `action`, `resource`, `details`, `source` (`WEB` | `MCP` | `AI_ASSISTANT` | `SYSTEM`)
+Defined in [prisma/schema.prisma](prisma/schema.prisma):
+- **User**: `id`, `fullName`, `email` (unique), `passwordHash`, `phone`, `role` (`CUSTOMER` | `ADMIN`)
+- **Account**: `id`, `userId`, `accountNumber` (unique, e.g., `BSAI10000001`), `accountType` (`SAVINGS` | `CHECKING`), `balance`, `currency` (`INR`), `status` (`ACTIVE` | `FROZEN` | `CLOSED`)
+- **Transaction**: `id`, `referenceId` (unique), `idempotencyKey` (unique), `type` (`DEPOSIT` | `WITHDRAWAL` | `TRANSFER`), `amount`, `status`, `senderAccountId`, `receiverAccountId`, `description`, `balanceAfter`
+- **Beneficiary**: `id`, `userId`, `name`, `accountNumber`, `bankName`, `nickname`
+- **AuditLog**: `id`, `userId`, `action`, `resource`, `details`, `source` (`WEB` | `MCP` | `AI_ASSISTANT` | `SYSTEM`)
 
 ---
 
-## 7. MCP Server Architecture & Tools
+## 7. Remote MCP Server Architecture & Tools
 
 The MCP server is built with `@modelcontextprotocol/sdk` and exposed at `/api/mcp` using `StreamableHTTPServerTransport` (stateless mode for Vercel compatibility). Every request is authenticated via JWT, and `userId` is bound on the server so the AI model can never access another user's account.
 
@@ -163,7 +160,7 @@ sequenceDiagram
     participant U as User
     participant UI as Assistant UI
     participant AI as /api/assistant/chat
-    participant MCP as MCP Server
+    participant MCP as Remote MCP (/api/mcp)
     U->>UI: "Transfer ₹2,000 to BSAI10000002"
     UI->>AI: POST /api/assistant/chat
     AI-->>UI: requiresConfirmation: true (pendingAction)
@@ -177,25 +174,17 @@ sequenceDiagram
 
 ---
 
-## 9. API Endpoints
-
-- **Auth**: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
-- **Banking**: `GET /api/banking/dashboard`, `POST /api/banking/deposit`, `POST /api/banking/withdraw`, `POST /api/banking/transfer`, `GET /api/banking/transactions`, `GET /api/banking/beneficiaries`, `POST /api/banking/beneficiaries`, `DELETE /api/banking/beneficiaries/:id`
-- **Admin**: `GET /api/admin/stats`, `GET /api/admin/customers`, `PATCH /api/admin/accounts/:id/status`, `GET /api/admin/transactions`
-- **AI & MCP**: `POST /api/assistant/chat`, `POST /api/assistant/confirm`, `ALL /api/mcp`
-
----
-
-## 10. Local Installation & Setup
+## 9. Local Installation & Setup
 
 ### Prerequisites
 - Node.js v20+
-- MongoDB (local instance or MongoDB Atlas URI)
+- PostgreSQL database (local or **Neon** / **Vercel Postgres** connection string)
 
 ### Installation
 ```bash
 git clone https://github.com/anshika1179/oci_practical_ai.git
 cd oci_practical_ai
+npm install
 npm --prefix server install
 npm --prefix client install
 ```
@@ -206,36 +195,36 @@ Copy `.env.example` to `.env` in the root (and/or `server/.env`) and configure:
 PORT=5000
 NODE_ENV=development
 CLIENT_URL=http://localhost:5173
-MONGODB_URI=mongodb://127.0.0.1:27017/banksphere_ai
+DATABASE_URL=postgresql://user:password@ep-example.us-east-2.aws.neon.tech/banksphere_ai?sslmode=require
 JWT_SECRET=replace-with-a-64-char-random-secret-key
+MCP_SERVER_URL=http://localhost:5000/api/mcp
 LLM_API_KEY=your-llm-api-key
 LLM_BASE_URL=https://api.openai.com/v1
 LLM_MODEL=gpt-4o-mini
 ```
 
-### Seed Demo Data
+### Database Setup & Seed Demo Data
 ```bash
+npx prisma db push
 npm run seed
 ```
 Demo credentials created by the seeder:
-- **Customer:** `aarav@banksphere.demo` / `Demo@1234`
+- **Customer:** `anshika1179@banksphere.demo` / `Demo@1234`
 - **Admin:** `admin@banksphere.demo` / `Admin@1234`
 
 ### Run Locally
-Start the backend and frontend in separate terminals:
 ```bash
 npm run dev:server
 npm run dev:client
 ```
 - Frontend: `http://localhost:5173`
 - Backend API: `http://localhost:5000/api/health`
-- MCP Endpoint: `http://localhost:5000/api/mcp`
+- Remote MCP Endpoint: `http://localhost:5000/api/mcp`
 
 ---
 
-## 11. Testing
+## 10. Testing & Production Build
 
-Run the automated MCP server test suite and production frontend build:
 ```bash
 npm test
 npm run build
@@ -243,17 +232,17 @@ npm run build
 
 ---
 
-## 12. Vercel Deployment
+## 11. Vercel Deployment
 
 1. Push the repository to GitHub.
-2. Import the repository in **Vercel**.
-3. Set the Environment Variables in Vercel Project Settings (`MONGODB_URI`, `JWT_SECRET`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `VERCEL=1`).
-4. `vercel.json` automatically builds `client/dist` and routes `/api/*` to `api/index.js`.
+2. Import the repository in **Vercel** and connect a **Neon** / **Vercel Postgres** database.
+3. Set Environment Variables in Vercel: `DATABASE_URL`, `JWT_SECRET`, `MCP_SERVER_URL` (`https://<your-vercel-domain>/api/mcp`), `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `VERCEL=1`.
+4. `vercel.json` builds `client/dist` and routes `/api/*` to `api/[...path].js`.
 5. Connect external MCP clients to `https://<your-vercel-domain>/api/mcp` with `Authorization: Bearer <your-jwt-token>`.
 
 ---
 
-## 13. Screenshots
+## 12. Screenshots
 
 - `[Placeholder: Customer Dashboard]`
 - `[Placeholder: Banking Operations (Deposit / Withdraw / Transfer)]`
@@ -262,7 +251,7 @@ npm run build
 
 ---
 
-## 14. Future Improvements
+## 13. Future Improvements
 
 - Multi-currency demo accounts and exchange rate simulation.
 - Scheduled recurring transfers and standing instructions.

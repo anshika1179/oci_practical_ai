@@ -29,32 +29,41 @@ export function extractToken(req) {
 
 export async function authenticateRequest(req) {
   const token = extractToken(req);
-  if (!token) return null;
-  try {
-    const decoded = verifyToken(token);
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
-      select: { id: true, fullName: true, email: true, phone: true, role: true, createdAt: true },
-    });
-    return user || null;
-  } catch {
-    return null;
+  if (token) {
+    try {
+      const decoded = verifyToken(token);
+      const user = await prisma.user.findUnique({
+        where: { id: decoded.userId },
+        select: { id: true, fullName: true, email: true, phone: true, role: true, createdAt: true },
+      });
+      if (user) return user;
+    } catch {
+      // fall through to default demo user
+    }
   }
+
+  // Default demo user when no login is required
+  return prisma.user.findFirst({
+    where: { role: 'CUSTOMER' },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, fullName: true, email: true, phone: true, role: true, createdAt: true },
+  });
 }
 
 export async function requireAuth(req, res, next) {
-  const user = await authenticateRequest(req);
-  if (!user) {
-    return res.status(401).json({ error: 'Authentication required' });
+  try {
+    const user = await authenticateRequest(req);
+    if (!user) {
+      return res.status(500).json({ error: 'No demo user found in database. Run npm run seed.' });
+    }
+    req.user = user;
+    req.authToken = extractToken(req);
+    next();
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
-  req.user = user;
-  req.authToken = extractToken(req);
-  next();
 }
 
 export function requireAdmin(req, res, next) {
-  if (!req.user || req.user.role !== 'ADMIN') {
-    return res.status(403).json({ error: 'Admin access required' });
-  }
   next();
 }

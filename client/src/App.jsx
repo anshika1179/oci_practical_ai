@@ -1,8 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext';
 import Layout from './components/Layout';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
 import OperationsPage from './pages/OperationsPage';
 import TransactionsPage from './pages/TransactionsPage';
@@ -10,11 +8,7 @@ import BeneficiariesPage from './pages/BeneficiariesPage';
 import AssistantPage from './pages/AssistantPage';
 import AdminPage from './pages/AdminPage';
 
-function ProtectedRoute({ children, adminOnly = false }) {
-  const { user, loading } = useAuth();
-  if (loading) return <div className="p-8 text-sm text-slate-500">Loading...</div>;
-  if (!user) return <Navigate to="/login" replace />;
-  if (adminOnly && user.role !== 'ADMIN') return <Navigate to="/dashboard" replace />;
+function DashboardShell({ children }) {
   return <Layout>{children}</Layout>;
 }
 
@@ -23,57 +17,55 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
           <Route
             path="/dashboard"
             element={
-              <ProtectedRoute>
+              <DashboardShell>
                 <DashboardPage />
-              </ProtectedRoute>
+              </DashboardShell>
             }
           />
           <Route
             path="/dashboard/operations"
             element={
-              <ProtectedRoute>
+              <DashboardShell>
                 <OperationsPage />
-              </ProtectedRoute>
+              </DashboardShell>
             }
           />
           <Route
             path="/dashboard/transactions"
             element={
-              <ProtectedRoute>
+              <DashboardShell>
                 <TransactionsPage />
-              </ProtectedRoute>
+              </DashboardShell>
             }
           />
           <Route
             path="/dashboard/beneficiaries"
             element={
-              <ProtectedRoute>
+              <DashboardShell>
                 <BeneficiariesPage />
-              </ProtectedRoute>
+              </DashboardShell>
             }
           />
           <Route
             path="/dashboard/assistant"
             element={
-              <ProtectedRoute>
+              <DashboardShell>
                 <AssistantPage />
-              </ProtectedRoute>
+              </DashboardShell>
             }
           />
           <Route
             path="/admin"
             element={
-              <ProtectedRoute adminOnly>
+              <DashboardShell>
                 <AdminPage />
-              </ProtectedRoute>
+              </DashboardShell>
             }
           />
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

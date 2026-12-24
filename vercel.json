@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "installCommand": "npm install && npm --prefix client ci && npm --prefix server ci",
+  "installCommand": "npm install && npm --prefix client ci",
   "buildCommand": "DATABASE_URL=${DATABASE_URL_UNPOOLED:-$DATABASE_URL} npx prisma db push --skip-generate && npm --prefix client run build",
   "outputDirectory": "client/dist",
   "functions": {

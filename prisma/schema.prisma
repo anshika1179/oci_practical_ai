@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum AccountType {
+  SAVINGS
+  CHECKING
+}
+
+enum AccountStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  TRANSFER
+}
+
+enum TransactionStatus {
+  COMPLETED
+  FAILED
+  PENDING
+}
+
+enum AuditSource {
+  WEB
+  MCP
+  AI_ASSISTANT
+  SYSTEM
+}
+
+model User {
+  id            String        @id @default(cuid())
+  fullName      String
+  email         String        @unique
+  passwordHash  String
+  phone         String        @default("")
+  role          Role          @default(CUSTOMER)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  accounts      Account[]
+  beneficiaries Beneficiary[]
+  auditLogs     AuditLog[]
+}
+
+model Account {
+  id            String        @id @default(cuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountNumber String        @unique
+  accountType   AccountType   @default(SAVINGS)
+  balance       Float         @default(0)
+  currency      String        @default("INR")
+  status        AccountStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  sentTxns      Transaction[] @relation("SenderAccount")
+  receivedTxns  Transaction[] @relation("ReceiverAccount")
+
+  @@index([userId])
+}
+
+model Transaction {
+  id                String            @id @default(cuid())
+  referenceId       String            @unique
+  idempotencyKey    String?           @unique
+  type              TransactionType
+  amount            Float
+  status            TransactionStatus @default(COMPLETED)
+  senderAccountId   String?
+  senderAccount     Account?          @relation("SenderAccount", fields: [senderAccountId], references: [id])
+  receiverAccountId String?
+  receiverAccount   Account?          @relation("ReceiverAccount", fields: [receiverAccountId], references: [id])
+  description       String            @default("")
+  balanceAfter      Float?
+  createdAt         DateTime          @default(now())
+
+  @@index([senderAccountId])
+  @@index([receiverAccountId])
+  @@index([createdAt(sort: Desc)])
+}
+
+model Beneficiary {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  accountNumber String
+  bankName      String   @default("BankSphere Demo Bank")
+  nickname      String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@unique([userId, accountNumber])
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String      @id @default(cuid())
+  userId    String?
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  resource  String      @default("")
+  details   Json        @default("{}")
+  source    AuditSource @default(WEB)
+  createdAt DateTime    @default(now())
+
+  @@index([userId])
+  @@index([action])
+}

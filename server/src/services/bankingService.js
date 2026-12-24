@@ -1,10 +1,5 @@
 import crypto from 'node:crypto';
-import mongoose from 'mongoose';
-import { Account } from '../models/Account.js';
-import { Transaction } from '../models/Transaction.js';
-import { Beneficiary } from '../models/Beneficiary.js';
-import { User } from '../models/User.js';
-import { AuditLog } from '../models/AuditLog.js';
+import { prisma } from '../config/prisma.js';
 
 function generateRefId() {
   return `TXN-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
@@ -13,20 +8,25 @@ function generateRefId() {
 export async function generateAccountNumber() {
   const rand = Math.floor(10000000 + Math.random() * 90000000);
   const candidate = `BSAI${rand}`;
-  const exists = await Account.exists({ accountNumber: candidate });
+  const exists = await prisma.account.findUnique({ where: { accountNumber: candidate } });
   return exists ? generateAccountNumber() : candidate;
 }
 
-export async function logAudit({ userId, action, resource, details = {}, source = 'WEB' }) {
+export async function logAudit({ userId, action, resource = '', details = {}, source = 'WEB' }) {
   try {
-    await AuditLog.create({ userId, action, resource, details, source });
+    await prisma.auditLog.create({
+      data: { userId, action, resource, details, source },
+    });
   } catch (err) {
     console.error('AuditLog error:', err.message);
   }
 }
 
 export async function getPrimaryAccountForUser(userId) {
-  const account = await Account.findOne({ userId }).sort({ createdAt: 1 });
+  const account = await prisma.account.findFirst({
+    where: { userId },
+    orderBy: { createdAt: 'asc' },
+  });
   if (!account) {
     throw new Error('No bank account found for this user');
   }
@@ -34,18 +34,21 @@ export async function getPrimaryAccountForUser(userId) {
 }
 
 export async function getCustomerDetails(userId) {
-  const user = await User.findById(userId).select('-passwordHash');
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { accounts: true },
+  });
   if (!user) throw new Error('Customer not found');
-  const accounts = await Account.find({ userId });
+
   return {
-    id: user._id.toString(),
+    id: user.id,
     fullName: user.fullName,
     email: user.email,
     phone: user.phone,
     role: user.role,
     createdAt: user.createdAt,
-    accounts: accounts.map((a) => ({
-      id: a._id.toString(),
+    accounts: user.accounts.map((a) => ({
+      id: a.id,
       accountNumber: a.accountNumber,
       accountType: a.accountType,
       balance: a.balance,
@@ -56,13 +59,16 @@ export async function getCustomerDetails(userId) {
 }
 
 export async function getAccountDetails(userId, accountId = null) {
-  const query = accountId ? { _id: accountId, userId } : { userId };
-  const account = await Account.findOne(query);
+  const account = accountId
+    ? await prisma.account.findFirst({ where: { id: accountId, userId } })
+    : await prisma.account.findFirst({ where: { userId }, orderBy: { createdAt: 'asc' } });
+
   if (!account) {
     throw new Error('Account not found or access denied');
   }
+
   return {
-    id: account._id.toString(),
+    id: account.id,
     accountNumber: account.accountNumber,
     accountType: account.accountType,
     balance: account.balance,
@@ -83,38 +89,52 @@ export async function checkBalance(userId) {
 }
 
 export async function getTransactions(userId, { limit = 20, type = null, status = null, search = '' } = {}) {
-  const accounts = await Account.find({ userId }).select('_id');
-  const accountIds = accounts.map((a) => a._id);
+  const accounts = await prisma.account.findMany({
+    where: { userId },
+    select: { id: true },
+  });
+  const accountIds = accounts.map((a) => a.id);
 
-  const filter = {
-    $or: [{ senderAccountId: { $in: accountIds } }, { receiverAccountId: { $in: accountIds } }],
+  const where = {
+    OR: [{ senderAccountId: { in: accountIds } }, { receiverAccountId: { in: accountIds } }],
   };
 
   if (type && ['DEPOSIT', 'WITHDRAWAL', 'TRANSFER'].includes(type)) {
-    filter.type = type;
+    where.type = type;
   }
   if (status && ['COMPLETED', 'FAILED', 'PENDING'].includes(status)) {
-    filter.status = status;
+    where.status = status;
   }
   if (search && search.trim()) {
-    const regex = new RegExp(search.trim(), 'i');
-    filter.$and = [{ $or: [{ referenceId: regex }, { description: regex }] }];
+    const q = search.trim();
+    where.AND = [
+      {
+        OR: [
+          { referenceId: { contains: q, mode: 'insensitive' } },
+          { description: { contains: q, mode: 'insensitive' } },
+        ],
+      },
+    ];
   }
 
-  const txns = await Transaction.find(filter)
-    .sort({ createdAt: -1 })
-    .limit(Math.min(Number(limit) || 20, 100))
-    .populate('senderAccountId', 'accountNumber')
-    .populate('receiverAccountId', 'accountNumber');
+  const txns = await prisma.transaction.findMany({
+    where,
+    orderBy: { createdAt: 'desc' },
+    take: Math.min(Number(limit) || 20, 100),
+    include: {
+      senderAccount: { select: { accountNumber: true } },
+      receiverAccount: { select: { accountNumber: true } },
+    },
+  });
 
   return txns.map((t) => ({
-    id: t._id.toString(),
+    id: t.id,
     referenceId: t.referenceId,
     type: t.type,
     amount: t.amount,
     status: t.status,
-    senderAccount: t.senderAccountId?.accountNumber || null,
-    receiverAccount: t.receiverAccountId?.accountNumber || null,
+    senderAccount: t.senderAccount?.accountNumber || null,
+    receiverAccount: t.receiverAccount?.accountNumber || null,
     description: t.description,
     balanceAfter: t.balanceAfter,
     createdAt: t.createdAt,
@@ -123,9 +143,11 @@ export async function getTransactions(userId, { limit = 20, type = null, status 
 
 export async function getDashboardStats(userId) {
   const account = await getPrimaryAccountForUser(userId);
-  const txns = await Transaction.find({
-    $or: [{ senderAccountId: account._id }, { receiverAccountId: account._id }],
-    status: 'COMPLETED',
+  const txns = await prisma.transaction.findMany({
+    where: {
+      status: 'COMPLETED',
+      OR: [{ senderAccountId: account.id }, { receiverAccountId: account.id }],
+    },
   });
 
   let totalDeposits = 0;
@@ -137,11 +159,8 @@ export async function getDashboardStats(userId) {
     if (t.type === 'DEPOSIT') totalDeposits += t.amount;
     else if (t.type === 'WITHDRAWAL') totalWithdrawals += t.amount;
     else if (t.type === 'TRANSFER') {
-      if (t.senderAccountId?.toString() === account._id.toString()) {
-        totalTransfersOut += t.amount;
-      } else {
-        totalTransfersIn += t.amount;
-      }
+      if (t.senderAccountId === account.id) totalTransfersOut += t.amount;
+      else totalTransfersIn += t.amount;
     }
   }
 
@@ -164,52 +183,46 @@ export async function depositMoney(userId, { amount, description = 'Deposit', id
   }
 
   if (idempotencyKey) {
-    const existing = await Transaction.findOne({ idempotencyKey });
-    if (existing) {
-      return { transaction: existing, duplicate: true };
-    }
+    const existing = await prisma.transaction.findUnique({ where: { idempotencyKey } });
+    if (existing) return { transaction: existing, duplicate: true };
   }
 
-  const account = await Account.findOneAndUpdate(
-    { userId, status: 'ACTIVE' },
-    { $inc: { balance: numericAmount } },
-    { new: true }
-  );
+  const result = await prisma.$transaction(async (tx) => {
+    const account = await tx.account.findFirst({ where: { userId, status: 'ACTIVE' } });
+    if (!account) throw new Error('Active account not found for deposit');
 
-  if (!account) {
-    throw new Error('Active account not found for deposit');
-  }
+    const updated = await tx.account.update({
+      where: { id: account.id },
+      data: { balance: { increment: numericAmount } },
+    });
 
-  const txn = await Transaction.create({
-    referenceId: generateRefId(),
-    idempotencyKey: idempotencyKey || undefined,
-    type: 'DEPOSIT',
-    amount: numericAmount,
-    status: 'COMPLETED',
-    receiverAccountId: account._id,
-    description: description || 'Deposit',
-    balanceAfter: account.balance,
+    const txn = await tx.transaction.create({
+      data: {
+        referenceId: generateRefId(),
+        idempotencyKey: idempotencyKey || undefined,
+        type: 'DEPOSIT',
+        amount: numericAmount,
+        status: 'COMPLETED',
+        receiverAccountId: updated.id,
+        description: description || 'Deposit',
+        balanceAfter: updated.balance,
+      },
+    });
+
+    return { txn, newBalance: updated.balance, accountNumber: updated.accountNumber };
   });
 
   await logAudit({
     userId,
     action: 'DEPOSIT',
-    resource: account.accountNumber,
-    details: { amount: numericAmount, referenceId: txn.referenceId },
+    resource: result.accountNumber,
+    details: { amount: numericAmount, referenceId: result.txn.referenceId },
     source,
   });
 
   return {
-    transaction: {
-      id: txn._id.toString(),
-      referenceId: txn.referenceId,
-      type: txn.type,
-      amount: txn.amount,
-      status: txn.status,
-      balanceAfter: account.balance,
-      createdAt: txn.createdAt,
-    },
-    newBalance: account.balance,
+    transaction: result.txn,
+    newBalance: result.newBalance,
   };
 }
 
@@ -220,56 +233,52 @@ export async function withdrawMoney(userId, { amount, description = 'Withdrawal'
   }
 
   if (idempotencyKey) {
-    const existing = await Transaction.findOne({ idempotencyKey });
-    if (existing) {
-      return { transaction: existing, duplicate: true };
+    const existing = await prisma.transaction.findUnique({ where: { idempotencyKey } });
+    if (existing) return { transaction: existing, duplicate: true };
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const account = await tx.account.findFirst({ where: { userId } });
+    if (!account) throw new Error('Account not found');
+    if (account.status !== 'ACTIVE') throw new Error(`Account is ${account.status}`);
+
+    const updated = await tx.account.updateMany({
+      where: { id: account.id, status: 'ACTIVE', balance: { gte: numericAmount } },
+      data: { balance: { decrement: numericAmount } },
+    });
+
+    if (updated.count === 0) {
+      throw new Error('Insufficient balance for withdrawal');
     }
-  }
 
-  // Atomic check-and-decrement prevents race conditions and double spending
-  const account = await Account.findOneAndUpdate(
-    { userId, status: 'ACTIVE', balance: { $gte: numericAmount } },
-    { $inc: { balance: -numericAmount } },
-    { new: true }
-  );
+    const fresh = await tx.account.findUnique({ where: { id: account.id } });
+    const txn = await tx.transaction.create({
+      data: {
+        referenceId: generateRefId(),
+        idempotencyKey: idempotencyKey || undefined,
+        type: 'WITHDRAWAL',
+        amount: numericAmount,
+        status: 'COMPLETED',
+        senderAccountId: fresh.id,
+        description: description || 'Withdrawal',
+        balanceAfter: fresh.balance,
+      },
+    });
 
-  if (!account) {
-    const existingAcc = await Account.findOne({ userId });
-    if (!existingAcc) throw new Error('Account not found');
-    if (existingAcc.status !== 'ACTIVE') throw new Error(`Account is ${existingAcc.status}`);
-    throw new Error('Insufficient balance for withdrawal');
-  }
-
-  const txn = await Transaction.create({
-    referenceId: generateRefId(),
-    idempotencyKey: idempotencyKey || undefined,
-    type: 'WITHDRAWAL',
-    amount: numericAmount,
-    status: 'COMPLETED',
-    senderAccountId: account._id,
-    description: description || 'Withdrawal',
-    balanceAfter: account.balance,
+    return { txn, newBalance: fresh.balance, accountNumber: fresh.accountNumber };
   });
 
   await logAudit({
     userId,
     action: 'WITHDRAWAL',
-    resource: account.accountNumber,
-    details: { amount: numericAmount, referenceId: txn.referenceId },
+    resource: result.accountNumber,
+    details: { amount: numericAmount, referenceId: result.txn.referenceId },
     source,
   });
 
   return {
-    transaction: {
-      id: txn._id.toString(),
-      referenceId: txn.referenceId,
-      type: txn.type,
-      amount: txn.amount,
-      status: txn.status,
-      balanceAfter: account.balance,
-      createdAt: txn.createdAt,
-    },
-    newBalance: account.balance,
+    transaction: result.txn,
+    newBalance: result.newBalance,
   };
 }
 
@@ -286,80 +295,73 @@ export async function transferMoney(
   }
 
   if (idempotencyKey) {
-    const existing = await Transaction.findOne({ idempotencyKey });
-    if (existing) {
-      return { transaction: existing, duplicate: true };
-    }
+    const existing = await prisma.transaction.findUnique({ where: { idempotencyKey } });
+    if (existing) return { transaction: existing, duplicate: true };
   }
 
   const targetAccountNumber = toAccountNumber.trim().toUpperCase();
-  const receiver = await Account.findOne({ accountNumber: targetAccountNumber });
-  if (!receiver) {
-    throw new Error(`Recipient account ${targetAccountNumber} not found`);
-  }
-  if (receiver.status !== 'ACTIVE') {
-    throw new Error(`Recipient account is ${receiver.status}`);
-  }
 
-  const senderCheck = await Account.findOne({ userId });
-  if (!senderCheck) throw new Error('Sender account not found');
-  if (senderCheck.accountNumber === targetAccountNumber) {
-    throw new Error('Cannot transfer money to your own account');
-  }
+  const result = await prisma.$transaction(async (tx) => {
+    const sender = await tx.account.findFirst({ where: { userId } });
+    if (!sender) throw new Error('Sender account not found');
+    if (sender.status !== 'ACTIVE') throw new Error(`Your account is ${sender.status}`);
+    if (sender.accountNumber === targetAccountNumber) {
+      throw new Error('Cannot transfer money to your own account');
+    }
 
-  // Atomic debit on sender
-  const sender = await Account.findOneAndUpdate(
-    { _id: senderCheck._id, status: 'ACTIVE', balance: { $gte: numericAmount } },
-    { $inc: { balance: -numericAmount } },
-    { new: true }
-  );
+    const receiver = await tx.account.findUnique({ where: { accountNumber: targetAccountNumber } });
+    if (!receiver) throw new Error(`Recipient account ${targetAccountNumber} not found`);
+    if (receiver.status !== 'ACTIVE') throw new Error(`Recipient account is ${receiver.status}`);
 
-  if (!sender) {
-    if (senderCheck.status !== 'ACTIVE') throw new Error(`Your account is ${senderCheck.status}`);
-    throw new Error('Insufficient balance for transfer');
-  }
+    const debited = await tx.account.updateMany({
+      where: { id: sender.id, status: 'ACTIVE', balance: { gte: numericAmount } },
+      data: { balance: { decrement: numericAmount } },
+    });
 
-  try {
-    await Account.findByIdAndUpdate(receiver._id, { $inc: { balance: numericAmount } });
-  } catch (err) {
-    // Compensating rollback if credit fails
-    await Account.findByIdAndUpdate(sender._id, { $inc: { balance: numericAmount } });
-    throw new Error('Transfer failed during credit; funds restored');
-  }
+    if (debited.count === 0) {
+      throw new Error('Insufficient balance for transfer');
+    }
 
-  const txn = await Transaction.create({
-    referenceId: generateRefId(),
-    idempotencyKey: idempotencyKey || undefined,
-    type: 'TRANSFER',
-    amount: numericAmount,
-    status: 'COMPLETED',
-    senderAccountId: sender._id,
-    receiverAccountId: receiver._id,
-    description: description || `Transfer to ${targetAccountNumber}`,
-    balanceAfter: sender.balance,
+    await tx.account.update({
+      where: { id: receiver.id },
+      data: { balance: { increment: numericAmount } },
+    });
+
+    const freshSender = await tx.account.findUnique({ where: { id: sender.id } });
+
+    const txn = await tx.transaction.create({
+      data: {
+        referenceId: generateRefId(),
+        idempotencyKey: idempotencyKey || undefined,
+        type: 'TRANSFER',
+        amount: numericAmount,
+        status: 'COMPLETED',
+        senderAccountId: sender.id,
+        receiverAccountId: receiver.id,
+        description: description || `Transfer to ${targetAccountNumber}`,
+        balanceAfter: freshSender.balance,
+      },
+    });
+
+    return {
+      txn,
+      newBalance: freshSender.balance,
+      senderAccountNumber: sender.accountNumber,
+      receiverAccountNumber: receiver.accountNumber,
+    };
   });
 
   await logAudit({
     userId,
     action: 'TRANSFER',
-    resource: `${sender.accountNumber} -> ${receiver.accountNumber}`,
-    details: { amount: numericAmount, referenceId: txn.referenceId },
+    resource: `${result.senderAccountNumber} -> ${result.receiverAccountNumber}`,
+    details: { amount: numericAmount, referenceId: result.txn.referenceId },
     source,
   });
 
   return {
-    transaction: {
-      id: txn._id.toString(),
-      referenceId: txn.referenceId,
-      type: txn.type,
-      amount: txn.amount,
-      status: txn.status,
-      senderAccount: sender.accountNumber,
-      receiverAccount: receiver.accountNumber,
-      balanceAfter: sender.balance,
-      createdAt: txn.createdAt,
-    },
-    newBalance: sender.balance,
+    transaction: result.txn,
+    newBalance: result.newBalance,
   };
 }
 
@@ -368,20 +370,22 @@ export async function createBeneficiary(userId, { name, accountNumber, bankName 
     throw new Error('Beneficiary name and account number are required');
   }
   const cleanAcc = accountNumber.trim().toUpperCase();
-  const targetAccount = await Account.findOne({ accountNumber: cleanAcc });
+  const targetAccount = await prisma.account.findUnique({ where: { accountNumber: cleanAcc } });
   if (!targetAccount) {
     throw new Error(`Demo account ${cleanAcc} does not exist`);
   }
-  if (targetAccount.userId.toString() === userId.toString()) {
+  if (targetAccount.userId === userId) {
     throw new Error('Cannot add your own account as a beneficiary');
   }
 
-  const beneficiary = await Beneficiary.create({
-    userId,
-    name: name.trim(),
-    accountNumber: cleanAcc,
-    bankName: bankName.trim(),
-    nickname: nickname.trim(),
+  const beneficiary = await prisma.beneficiary.create({
+    data: {
+      userId,
+      name: name.trim(),
+      accountNumber: cleanAcc,
+      bankName: bankName.trim(),
+      nickname: nickname.trim(),
+    },
   });
 
   await logAudit({
@@ -392,22 +396,12 @@ export async function createBeneficiary(userId, { name, accountNumber, bankName 
     source,
   });
 
-  return {
-    id: beneficiary._id.toString(),
-    name: beneficiary.name,
-    accountNumber: beneficiary.accountNumber,
-    bankName: beneficiary.bankName,
-    nickname: beneficiary.nickname,
-  };
+  return beneficiary;
 }
 
 export async function getBeneficiaries(userId) {
-  const list = await Beneficiary.find({ userId }).sort({ createdAt: -1 });
-  return list.map((b) => ({
-    id: b._id.toString(),
-    name: b.name,
-    accountNumber: b.accountNumber,
-    bankName: b.bankName,
-    nickname: b.nickname,
-  }));
+  return prisma.beneficiary.findMany({
+    where: { userId },
+    orderBy: { createdAt: 'desc' },
+  });
 }

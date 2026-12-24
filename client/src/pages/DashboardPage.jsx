@@ -28,14 +28,14 @@ export default function DashboardPage() {
           </h1>
           <p className="text-sm text-slate-500">
             Account No: <span className="font-mono font-medium text-slate-700">{account?.accountNumber}</span> •{' '}
-            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-800">
+            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-stone-200 text-neutral-900">
               {account?.status}
             </span>
           </p>
         </div>
         <Link
           to="/dashboard/assistant"
-          className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-sm font-medium transition-colors"
         >
           <Bot className="w-4 h-4" />
           Ask AI Assistant
@@ -44,19 +44,19 @@ export default function DashboardPage() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-emerald-950 text-white rounded-xl p-5">
-          <div className="flex items-center justify-between text-emerald-300 text-xs font-medium mb-2">
+        <div className="bg-neutral-950 text-white rounded-xl p-5">
+          <div className="flex items-center justify-between text-stone-400 text-xs font-medium mb-2">
             <span>CURRENT BALANCE</span>
             <Wallet className="w-4 h-4" />
           </div>
           <p className="text-2xl font-semibold">{formatINR(account?.balance)}</p>
-          <p className="text-xs text-emerald-300 mt-1">{account?.accountType} Account</p>
+          <p className="text-xs text-stone-400 mt-1">{account?.accountType} Account</p>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between text-slate-500 text-xs font-medium mb-2">
             <span>TOTAL DEPOSITS</span>
-            <ArrowDownLeft className="w-4 h-4 text-emerald-700" />
+            <ArrowDownLeft className="w-4 h-4 text-neutral-800" />
           </div>
           <p className="text-2xl font-semibold text-slate-900">{formatINR(data.stats.totalDeposits)}</p>
           <p className="text-xs text-slate-500 mt-1">Completed credits</p>
@@ -85,13 +85,13 @@ export default function DashboardPage() {
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <h2 className="font-semibold text-slate-900">Recent Transactions</h2>
-          <Link to="/dashboard/transactions" className="text-sm text-emerald-800 font-medium hover:underline">
+          <Link to="/dashboard/transactions" className="text-sm text-neutral-900 font-medium hover:underline">
             View all
           </Link>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-slate-500 text-xs uppercase">
+            <thead className="bg-stone-50 text-slate-500 text-xs uppercase">
               <tr>
                 <th className="px-5 py-3">Reference</th>
                 <th className="px-5 py-3">Type</th>
@@ -110,13 +110,13 @@ export default function DashboardPage() {
                 </tr>
               ) : (
                 data.recentTransactions.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-50">
+                  <tr key={t.id} className="hover:bg-stone-50">
                     <td className="px-5 py-3 font-mono text-xs text-slate-600">{t.referenceId}</td>
                     <td className="px-5 py-3 font-medium text-slate-800">{t.type}</td>
                     <td className="px-5 py-3 text-slate-600">{t.description || '-'}</td>
                     <td className="px-5 py-3 font-semibold text-slate-900">{formatINR(t.amount)}</td>
                     <td className="px-5 py-3">
-                      <span className="px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-800">
+                      <span className="px-2 py-0.5 rounded text-xs font-medium bg-stone-200 text-neutral-900">
                         {t.status}
                       </span>
                     </td>

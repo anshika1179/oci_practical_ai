@@ -27,7 +27,7 @@ export default function LoginPage() {
 
   function fillDemo(type) {
     if (type === 'customer') {
-      setEmail('aarav@banksphere.demo');
+      setEmail('anshika1179@banksphere.demo');
       setPassword('Demo@1234');
     } else {
       setEmail('admin@banksphere.demo');
@@ -36,10 +36,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-stone-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
         <div className="flex items-center gap-2.5 mb-6">
-          <div className="w-9 h-9 rounded-lg bg-emerald-900 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-lg bg-neutral-900 flex items-center justify-center">
             <Landmark className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -68,7 +68,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="aarav@banksphere.demo"
-                className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900"
               />
             </div>
           </div>
@@ -83,7 +83,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900"
               />
             </div>
           </div>
@@ -91,7 +91,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-60 cursor-pointer"
+            className="w-full py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-60 cursor-pointer"
           >
             {loading ? 'Signing in...' : 'Sign In'}
           </button>
@@ -119,7 +119,7 @@ export default function LoginPage() {
 
         <p className="mt-6 text-center text-sm text-slate-600">
           New to BankSphere AI?{' '}
-          <Link to="/register" className="text-emerald-800 font-medium hover:underline">
+          <Link to="/register" className="text-neutral-900 font-medium hover:underline">
             Create demo account
           </Link>
         </p>

@@ -1,14 +1,32 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createBankSphereMcpServer } from '../mcp/mcpServer.js';
 
 const MUTATING_TOOLS = new Set(['deposit_money', 'withdraw_money', 'transfer_money']);
 
-async function withMcpClient(userId, fn) {
-  const server = createBankSphereMcpServer(userId);
+async function withMcpClient(userId, authToken, fn) {
   const client = new Client({ name: 'banksphere-ai-assistant', version: '1.0.0' });
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const remoteMcpUrl = process.env.MCP_SERVER_URL;
 
+  if (remoteMcpUrl && authToken) {
+    const transport = new StreamableHTTPClientTransport(new URL(remoteMcpUrl), {
+      requestInit: {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
+      },
+    });
+    await client.connect(transport);
+    try {
+      return await fn(client);
+    } finally {
+      await client.close();
+    }
+  }
+
+  const server = createBankSphereMcpServer(userId);
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
   await client.connect(clientTransport);
 
@@ -20,8 +38,8 @@ async function withMcpClient(userId, fn) {
   }
 }
 
-export async function executeConfirmedMcpTool(userId, toolName, args) {
-  return withMcpClient(userId, async (client) => {
+export async function executeConfirmedMcpTool(userId, toolName, args, authToken = null) {
+  return withMcpClient(userId, authToken, async (client) => {
     const result = await client.callTool({ name: toolName, arguments: args || {} });
     const text = result.content?.[0]?.text || '{}';
     const parsed = JSON.parse(text);
@@ -148,8 +166,8 @@ async function runFallbackIntentRouter(client, message) {
   };
 }
 
-export async function handleAssistantChat(userId, message, history = []) {
-  return withMcpClient(userId, async (client) => {
+export async function handleAssistantChat(userId, message, history = [], authToken = null) {
+  return withMcpClient(userId, authToken, async (client) => {
     const apiKey = process.env.LLM_API_KEY;
     if (!apiKey || apiKey === 'your-llm-api-key') {
       return runFallbackIntentRouter(client, message);

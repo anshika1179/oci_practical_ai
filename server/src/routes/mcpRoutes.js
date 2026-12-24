@@ -5,10 +5,10 @@ import { createBankSphereMcpServer } from '../mcp/mcpServer.js';
 
 const router = express.Router();
 
-// Stateless Streamable HTTP MCP endpoint compatible with Vercel & Express
+// Stateless Remote Streamable HTTP MCP endpoint compatible with Vercel & Express
 router.all('/', requireAuth, async (req, res) => {
   try {
-    const server = createBankSphereMcpServer(req.user._id);
+    const server = createBankSphereMcpServer(req.user.id);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
     });

@@ -39,7 +39,7 @@ export default function TransactionsPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by reference ID or description..."
-          className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+          className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900"
         />
         <select
           value={type}
@@ -53,7 +53,7 @@ export default function TransactionsPage() {
         </select>
         <button
           onClick={fetchTxns}
-          className="px-4 py-2 bg-emerald-900 text-white rounded-lg text-sm font-medium hover:bg-emerald-800 cursor-pointer"
+          className="px-4 py-2 bg-neutral-900 text-white rounded-lg text-sm font-medium hover:bg-neutral-800 cursor-pointer"
         >
           Search
         </button>
@@ -62,7 +62,7 @@ export default function TransactionsPage() {
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-slate-500 text-xs uppercase">
+            <thead className="bg-stone-50 text-slate-500 text-xs uppercase">
               <tr>
                 <th className="px-5 py-3">Reference</th>
                 <th className="px-5 py-3">Type</th>
@@ -88,7 +88,7 @@ export default function TransactionsPage() {
                 </tr>
               ) : (
                 transactions.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-50">
+                  <tr key={t.id} className="hover:bg-stone-50">
                     <td className="px-5 py-3 font-mono text-xs text-slate-600">{t.referenceId}</td>
                     <td className="px-5 py-3 font-medium text-slate-800">{t.type}</td>
                     <td className="px-5 py-3 font-mono text-xs text-slate-600">
@@ -97,7 +97,7 @@ export default function TransactionsPage() {
                     <td className="px-5 py-3 text-slate-600">{t.description || '-'}</td>
                     <td className="px-5 py-3 font-semibold text-slate-900">{formatINR(t.amount)}</td>
                     <td className="px-5 py-3">
-                      <span className="px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-800">
+                      <span className="px-2 py-0.5 rounded text-xs font-medium bg-stone-200 text-neutral-900">
                         {t.status}
                       </span>
                     </td>

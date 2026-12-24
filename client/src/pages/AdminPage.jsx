@@ -48,8 +48,8 @@ export default function AdminPage() {
 
       {stats && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-emerald-950 text-white rounded-xl p-5">
-            <p className="text-xs text-emerald-300 font-medium">TOTAL BANK LIQUIDITY</p>
+          <div className="bg-neutral-950 text-white rounded-xl p-5">
+            <p className="text-xs text-stone-400 font-medium">TOTAL BANK LIQUIDITY</p>
             <p className="text-2xl font-semibold mt-1">{formatINR(stats.totalBankLiquidity)}</p>
           </div>
           <div className="bg-white border border-slate-200 rounded-xl p-5">
@@ -73,7 +73,7 @@ export default function AdminPage() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-slate-500 text-xs uppercase">
+            <thead className="bg-stone-50 text-slate-500 text-xs uppercase">
               <tr>
                 <th className="px-5 py-3">Customer</th>
                 <th className="px-5 py-3">Account No</th>
@@ -122,7 +122,7 @@ export default function AdminPage() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-slate-500 text-xs uppercase">
+            <thead className="bg-stone-50 text-slate-500 text-xs uppercase">
               <tr>
                 <th className="px-5 py-3">Reference</th>
                 <th className="px-5 py-3">Type</th>

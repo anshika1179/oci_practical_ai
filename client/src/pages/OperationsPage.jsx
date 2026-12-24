@@ -67,7 +67,7 @@ export default function OperationsPage() {
         <h1 className="text-2xl font-semibold text-slate-900">Banking Operations</h1>
         <p className="text-sm text-slate-500">
           Available Balance:{' '}
-          <span className="font-semibold text-emerald-900">
+          <span className="font-semibold text-neutral-900">
             {balance !== null ? formatINR(balance) : '...'}
           </span>
         </p>
@@ -84,7 +84,7 @@ export default function OperationsPage() {
               }}
               className={`px-4 py-2 rounded-lg text-sm font-medium capitalize transition-colors cursor-pointer ${
                 tab === t
-                  ? 'bg-emerald-900 text-white'
+                  ? 'bg-neutral-900 text-white'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
             >
@@ -97,7 +97,7 @@ export default function OperationsPage() {
           <div
             className={`mb-4 p-3 rounded-lg text-sm border ${
               statusMsg.type === 'success'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                ? 'bg-stone-100 border-stone-300 text-neutral-900'
                 : 'bg-red-50 border-red-200 text-red-700'
             }`}
           >
@@ -117,7 +117,7 @@ export default function OperationsPage() {
                 value={toAccountNumber}
                 onChange={(e) => setToAccountNumber(e.target.value)}
                 placeholder="BSAI10000002"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-neutral-900"
               />
               {beneficiaries.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -146,7 +146,7 @@ export default function OperationsPage() {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="1000"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900"
             />
           </div>
 
@@ -159,14 +159,14 @@ export default function OperationsPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. Monthly savings"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-60 cursor-pointer"
+            className="w-full py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-60 cursor-pointer"
           >
             {loading ? 'Processing...' : `Confirm ${tab}`}
           </button>

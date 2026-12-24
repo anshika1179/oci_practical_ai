@@ -1,12 +1,12 @@
 import jwt from 'jsonwebtoken';
-import { User } from '../models/User.js';
+import { prisma } from '../config/prisma.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-banksphere-secret-change-in-prod';
 export const COOKIE_NAME = 'banksphere_token';
 
 export function signToken(user) {
   return jwt.sign(
-    { userId: user._id.toString(), email: user.email, role: user.role },
+    { userId: user.id, email: user.email, role: user.role },
     JWT_SECRET,
     { expiresIn: '7d' }
   );
@@ -32,7 +32,10 @@ export async function authenticateRequest(req) {
   if (!token) return null;
   try {
     const decoded = verifyToken(token);
-    const user = await User.findById(decoded.userId).select('-passwordHash');
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.userId },
+      select: { id: true, fullName: true, email: true, phone: true, role: true, createdAt: true },
+    });
     return user || null;
   } catch {
     return null;
@@ -45,6 +48,7 @@ export async function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Authentication required' });
   }
   req.user = user;
+  req.authToken = extractToken(req);
   next();
 }
 

@@ -1,8 +1,7 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { User } from '../models/User.js';
-import { Account } from '../models/Account.js';
+import { prisma } from '../config/prisma.js';
 import { COOKIE_NAME, requireAuth, signToken } from '../middleware/auth.js';
 import { generateAccountNumber, logAudit } from '../services/bankingService.js';
 
@@ -39,35 +38,39 @@ router.post('/register', async (req, res) => {
     const { fullName, email, password, phone } = parsed.data;
     const normalizedEmail = email.toLowerCase();
 
-    const existing = await User.findOne({ email: normalizedEmail });
+    const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (existing) {
       return res.status(409).json({ error: 'Email already registered' });
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
-    const user = await User.create({
-      fullName,
-      email: normalizedEmail,
-      passwordHash,
-      phone: phone || '',
-      role: 'CUSTOMER',
-    });
-
     const accountNumber = await generateAccountNumber();
-    const account = await Account.create({
-      userId: user._id,
-      accountNumber,
-      accountType: 'SAVINGS',
-      balance: 10000.0, // Demo welcome balance
-      currency: 'INR',
-      status: 'ACTIVE',
+
+    const user = await prisma.user.create({
+      data: {
+        fullName,
+        email: normalizedEmail,
+        passwordHash,
+        phone: phone || '',
+        role: 'CUSTOMER',
+        accounts: {
+          create: {
+            accountNumber,
+            accountType: 'SAVINGS',
+            balance: 10000.0,
+            currency: 'INR',
+            status: 'ACTIVE',
+          },
+        },
+      },
+      include: { accounts: true },
     });
 
     const token = signToken(user);
     setAuthCookie(res, token);
 
     await logAudit({
-      userId: user._id,
+      userId: user.id,
       action: 'USER_REGISTERED',
       resource: accountNumber,
       source: 'WEB',
@@ -75,16 +78,12 @@ router.post('/register', async (req, res) => {
 
     res.status(201).json({
       user: {
-        id: user._id.toString(),
+        id: user.id,
         fullName: user.fullName,
         email: user.email,
         role: user.role,
       },
-      account: {
-        accountNumber: account.accountNumber,
-        balance: account.balance,
-        currency: account.currency,
-      },
+      account: user.accounts[0],
       token,
     });
   } catch (err) {
@@ -99,7 +98,7 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'Valid email and password required' });
     }
     const { email, password } = parsed.data;
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
     if (!user) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
@@ -113,7 +112,7 @@ router.post('/login', async (req, res) => {
     setAuthCookie(res, token);
 
     await logAudit({
-      userId: user._id,
+      userId: user.id,
       action: 'USER_LOGIN',
       resource: user.email,
       source: 'WEB',
@@ -121,7 +120,7 @@ router.post('/login', async (req, res) => {
 
     res.json({
       user: {
-        id: user._id.toString(),
+        id: user.id,
         fullName: user.fullName,
         email: user.email,
         role: user.role,
@@ -139,15 +138,7 @@ router.post('/logout', (req, res) => {
 });
 
 router.get('/me', requireAuth, async (req, res) => {
-  res.json({
-    user: {
-      id: req.user._id.toString(),
-      fullName: req.user.fullName,
-      email: req.user.email,
-      phone: req.user.phone,
-      role: req.user.role,
-    },
-  });
+  res.json({ user: req.user });
 });
 
 export default router;

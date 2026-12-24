@@ -37,16 +37,16 @@ export default function Layout({ children }) {
   }
 
   return (
-    <div className="min-h-screen flex bg-slate-50">
+    <div className="min-h-screen flex bg-stone-50">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-64 md:flex-col bg-emerald-950 text-white">
-        <div className="h-16 flex items-center gap-2.5 px-6 border-b border-emerald-900">
-          <div className="w-8 h-8 rounded-lg bg-emerald-700 flex items-center justify-center">
+      <aside className="hidden md:flex md:w-64 md:flex-col bg-neutral-950 text-white">
+        <div className="h-16 flex items-center gap-2.5 px-6 border-b border-neutral-800">
+          <div className="w-8 h-8 rounded-lg bg-neutral-800 flex items-center justify-center">
             <Landmark className="w-5 h-5 text-white" />
           </div>
           <div>
             <span className="font-semibold tracking-tight text-base">BankSphere</span>
-            <span className="ml-1 text-xs font-medium text-emerald-300">AI</span>
+            <span className="ml-1 text-xs font-medium text-stone-400">AI</span>
           </div>
         </div>
 
@@ -60,8 +60,8 @@ export default function Layout({ children }) {
                 to={item.to}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                   active
-                    ? 'bg-emerald-800 text-white'
-                    : 'text-emerald-100/80 hover:bg-emerald-900/60 hover:text-white'
+                    ? 'bg-neutral-800 text-white'
+                    : 'text-stone-300 hover:bg-neutral-900/60 hover:text-white'
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -71,14 +71,14 @@ export default function Layout({ children }) {
           })}
         </nav>
 
-        <div className="p-4 border-t border-emerald-900">
+        <div className="p-4 border-t border-neutral-800">
           <div className="mb-3 px-2">
             <p className="text-sm font-medium text-white truncate">{user?.fullName}</p>
-            <p className="text-xs text-emerald-300 truncate">{user?.email}</p>
+            <p className="text-xs text-stone-400 truncate">{user?.email}</p>
           </div>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-emerald-100 hover:bg-emerald-900 transition-colors cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-stone-200 hover:bg-neutral-900 transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             Sign Out
@@ -88,9 +88,9 @@ export default function Layout({ children }) {
 
       {/* Mobile Header + Drawer */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="md:hidden h-14 bg-emerald-950 text-white flex items-center justify-between px-4">
+        <header className="md:hidden h-14 bg-neutral-950 text-white flex items-center justify-between px-4">
           <div className="flex items-center gap-2">
-            <Landmark className="w-5 h-5 text-emerald-400" />
+            <Landmark className="w-5 h-5 text-stone-300" />
             <span className="font-semibold">BankSphere AI</span>
           </div>
           <button onClick={() => setMobileOpen(!mobileOpen)} className="p-1.5">
@@ -99,7 +99,7 @@ export default function Layout({ children }) {
         </header>
 
         {mobileOpen && (
-          <div className="md:hidden bg-emerald-950 text-white px-4 pb-4 space-y-1 border-b border-emerald-900">
+          <div className="md:hidden bg-neutral-950 text-white px-4 pb-4 space-y-1 border-b border-neutral-800">
             {navItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -107,7 +107,7 @@ export default function Layout({ children }) {
                   key={item.to}
                   to={item.to}
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-emerald-100 hover:bg-emerald-900"
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-stone-200 hover:bg-neutral-900"
                 >
                   <Icon className="w-4 h-4" />
                   {item.label}
@@ -116,7 +116,7 @@ export default function Layout({ children }) {
             })}
             <button
               onClick={handleLogout}
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-emerald-200 hover:bg-emerald-900"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-stone-300 hover:bg-neutral-900"
             >
               <LogOut className="w-4 h-4" />
               Sign Out
